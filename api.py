@@ -164,7 +164,63 @@ def wifi_scan():
             'total': 0
         })
 
-# ─── Malware Scanner ───
+# ─── Real file scan (hash lookup) ───
+# The phone computes the file's SHA-256 and sends ONLY the hash, never the file.
+# We ask VirusTotal whether antivirus engines already know that file.
+import json as _json
+import urllib.request as _ureq
+import urllib.error as _uerr
+
+VT_API_KEY = os.environ.get('VT_API_KEY', '')
+
+
+def vt_lookup(sha256):
+    """Return (status_code, parsed_json_or_None) from VirusTotal for a file hash."""
+    req = _ureq.Request(
+        'https://www.virustotal.com/api/v3/files/' + sha256,
+        headers={'x-apikey': VT_API_KEY, 'accept': 'application/json'})
+    try:
+        with _ureq.urlopen(req, timeout=15) as r:
+            return r.status, _json.loads(r.read().decode('utf-8'))
+    except _uerr.HTTPError as e:
+        return e.code, None
+
+
+@app.route('/file-scan', methods=['POST'])
+def file_scan():
+    data = request.get_json(silent=True) or {}
+    sha256 = str(data.get('sha256', '')).strip().lower()
+    name = str(data.get('name', ''))[:200]
+    if not re.fullmatch(r'[0-9a-f]{64}', sha256):
+        return jsonify({'error': 'Bad file fingerprint.'}), 400
+    if not VT_API_KEY:
+        return jsonify({'error': 'File scanning is not set up on the server yet.'}), 503
+    try:
+        code, body = vt_lookup(sha256)
+    except Exception:
+        return jsonify({'error': 'Could not reach the scan service. Try again.'}), 502
+    if code == 404:
+        return jsonify({
+            'status': 'unknown', 'name': name, 'sha256': sha256,
+            'message': 'No antivirus engine has seen this exact file before. That is not a guarantee it is safe.',
+            'malicious': 0, 'suspicious': 0, 'total': 0})
+    if code in (401, 403, 429) or body is None:
+        return jsonify({'error': 'The scan service is busy right now. Try again in a minute.'}), 503
+    stats = body.get('data', {}).get('attributes', {}).get('last_analysis_stats', {})
+    mal = int(stats.get('malicious', 0))
+    sus = int(stats.get('suspicious', 0))
+    total = sum(int(v) for v in stats.values())
+    if mal >= 3:
+        status, msg = 'malware', f'{mal} of {total} antivirus engines flagged this file as malicious. Do not open it.'
+    elif mal + sus >= 1:
+        status, msg = 'warning', f'{mal + sus} of {total} antivirus engines flagged this file. Be careful with it.'
+    else:
+        status, msg = 'safe', f'None of the {total} antivirus engines flagged this file.'
+    return jsonify({'status': status, 'name': name, 'sha256': sha256, 'message': msg,
+                    'malicious': mal, 'suspicious': sus, 'total': total})
+
+
+# ─── Malware Scanner (old demo, kept for now) ───
 @app.route('/malware-scan', methods=['POST'])
 def malware_scan():
     try:

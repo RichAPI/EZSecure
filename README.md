@@ -107,3 +107,21 @@ EZSecureApp/: - React Native mobile frontend 
 EZSecure uses a layered approach combining multiple detection techniques with real-time monitoring and response. Its modular structure allows for scalability and future enhancements.
 
 
+
+
+## Wi-Fi scanner (run on your own computer)
+
+The app cannot scan your network by itself (phones do not let apps see other devices), so the Wi-Fi tab talks to a small scanner that runs on a computer connected to the same Wi-Fi.
+
+**Start the scanner**
+- Mac: double-click `start-scanner.command` (first time only, if it will not open: run `chmod +x start-scanner.command` in Terminal).
+- Windows: double-click `start-scanner.bat`.
+- Terminal: `python3 local_scanner.py` (needs `pip install -r requirements-scanner.txt`).
+
+The first launch installs what it needs (about a minute). It then prints two addresses:
+- On the same computer, the app fills in `http://localhost:5001` for you.
+- On your phone, type the "On your phone" address into the Scanner address box in the Wi-Fi tab. The phone and computer must be on the same Wi-Fi.
+
+**What it checks:** devices on your network, your router, and risky open ports (Telnet, Remote Desktop, common backdoor ports). Results are possible risks, not confirmed threats.
+
+**Limits:** school or public Wi-Fi often hides devices from each other, so the scan may see nothing there. Only scan networks you own or have permission to scan.
