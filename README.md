@@ -1,127 +1,87 @@
-**## EZSecure**
+# EZSecure
 
-EZSecure is a free, AI-powered mobile security application designed to protect everyday smartphone users from modern digital threats. Unlike paid competitors such as Bitdefender and Lookout, EZSecure requires no technical knowledge and provides comprehensive protection through a simple, intuitive interface. The app uses a combination of Artificial Neural Networks (ANN) and Random Forest (RF) machine learning models to detect phishing URLs, malware, and suspicious network activity in real time.
+EZSecure is a free mobile app that puts a few basic security tools in one place and explains the results in plain words. We built it for regular people who don't know much about cybersecurity and don't want to pay for a big security suite.
 
-**-- ## Description of how the project was implemented.**
+It was made by Richard Hernandez, Yousef Malik, and Nansy Soriano for our capstone project (COMP/IT 499), with our adviser Dr. Reza Abdolee.
 
+## What it does
 
-We built EZSecure in two parts — a mobile app and a backend AI server.
-The mobile app was built using React Native and Expo, which lets us build one app that works on both iPhone and Android. It has 4 main screens: a Home dashboard, a Phishing Scanner, a Wi-Fi Scanner, and a Malware Scanner.
-The backend was built using Python and Flask. It loads our trained AI models and exposes them as API endpoints that the mobile app calls. The backend is deployed live on Render so anyone can use it without setting up a server.
-For the AI models, we trained two models for phishing detection and two for malware detection. Both use a combination of Random Forest and Neural Network (ANN) to get the most accurate results. The phishing model was trained on 11,000+ real phishing website examples and achieves 97% accuracy. The malware model was trained on behavioral data and achieves 100% accuracy on test data.
+- **Phishing scanner.** Paste a link and the app tells you if it looks like phishing. A trained Random Forest model reads only the text of the link (length, dots, dashes, digits, the ending like .com or .xyz, and so on) and gives it a risk score. A short list of well-known sites like Google and GitHub skips the model so they don't get flagged by mistake.
+- **File scanner.** Pick a file, like something you downloaded, and the app checks it against VirusTotal. The file never leaves your phone. The app makes a short fingerprint of it (a SHA-256 hash) and sends only that. If antivirus engines already know the file, you get a verdict. If nobody has seen it before, the app says "not recognized," which does **not** mean it's safe.
+- **Wi-Fi check.** Basic checks on your own connection, like speed, stability, and whether secure sites load. Phones don't let apps see other devices, so for a deeper look there is an optional scanner you run on a computer (see below).
+- **Password vault.** Stores passwords on your phone, encrypted with AES-256-GCM. It has a password generator, a strength meter, a reuse check, and a breach check that never sends your full password anywhere. It locks itself after 3 minutes.
+- **Explore.** Short, plain answers to questions like "What is phishing?" and "Is public Wi-Fi safe?"
 
+## Try it
 
+The app talks to our live server on Render, so you don't need to set up a server or any keys to try it.
 
-**-- ## instructions for how to run and test the project**
+1. Clone the project:
+   ```
+   git clone https://github.com/RichAPI/EZSecure.git
+   cd EZSecure/EZSecureApp
+   ```
+2. Install the app's packages:
+   ```
+   npm install
+   ```
+   If you get a dependency error, run `npm install --legacy-peer-deps` instead.
+3. Start it:
+   ```
+   npx expo start
+   ```
+   Press `w` to open it in your browser, or scan the QR code with Expo Go on your phone. (The app uses Expo SDK 58, so you need the current version of Expo Go.)
 
-**Step 1 — Clone the project:**
-git clone https://github.com/Richbean408/EZSecure.git
-cd EZSecure
+If Metro complains about an unknown module, stop it and run `npx expo start --clear`.
 
-**Step 2 — Install the app dependencies:**
-cd EZSecureApp
-npm install
+**Heads up:** the server is on a free plan, so the first scan after it's been idle can take up to a minute.
 
-**Step 3 — Start the app:**
-npx expo start
+### How to test each tool
 
-Then press w to open in the browser or i for the iPhone simulator.
+- **Phishing:** open the Phishing tab, paste a link, and tap Scan URL. Try `https://docs.google.com` (should be safe) and something like `http://paypal-secure-login.verify-account.xyz/update` (should be flagged).
+- **File scanner:** open the Malware tab and tap Choose a file to scan. A normal file will usually show "no threats found" or "not recognized." To see a malware result, use the harmless EICAR test file from eicar.org. Antivirus engines treat it like a virus, so the app should say malware.
+- **Wi-Fi:** open the Wi-Fi tab and run the check.
+- **Vault:** create a master password, add an entry with the generator, lock it, unlock it, and try the breach check.
 
-**How to Test It**
+## Wi-Fi scanner (extra, for a computer)
 
-**Test the Phishing Scanner:**
-1. Open the app and tap Phishing Scanner
-2. Type in any URL and tap Scan URL
-3. The app will tell you if the link is Safe or Phishing
+The phone can't see other devices on your network, so the app's Wi-Fi tab only checks your own connection. We also wrote a small separate scanner, `local_scanner.py`, that can run on a computer on the same Wi-Fi. It looks for devices on the network, your router, and risky open ports (Telnet, Remote Desktop, and some common backdoor ports). Results are possible risks, not confirmed threats. It is not connected to the app yet. School and public Wi-Fi often hide devices from each other, so it may see nothing there, and you should only scan networks you own or have permission to scan.
 
-**Test the Malware Scanner:**
-1. Open the app and tap Malware Scanner
-2. Tap Scan Device
-3. The app will scan and show RF score, ANN score, and combined score
+## How it's put together
 
-**Test the Wi-Fi Scanner:**
-1. Open the app and tap Wi-Fi Security
-2. Tap Scan Now
-3. The app will check your network for suspicious connections
+```
+Phone app (React Native + Expo)
+        |  HTTPS
+        v
+Flask server on Render  ->  phishing model, trusted-site list
+        |
+        v
+VirusTotal (file fingerprints only)
+```
 
+The vault and the on-device Wi-Fi checks run entirely on the phone. Only a link you choose to scan, or the fingerprint of a file you choose to check, is ever sent to the server.
 
+- `EZSecureApp/` is the mobile app.
+- `api.py` is the Flask server (the `/scan` and `/file-scan` routes).
+- `url_model.py` turns a link into 49 numbers and scores it.
+- `phishing_url_model.joblib` is the trained phishing model.
+- `trusted.py` is the list of well-known sites that skip the model.
+- `local_scanner.py` is the optional Wi-Fi scanner for a computer.
+- The other Python files in the repo (process, network, and file monitors, and the old training scripts) are from an earlier desktop prototype. They are not used by the app.
 
+## How well does it work?
 
-**-- ## Setup Requirements**
-For the Python Backend:
-Python 3
-Flask
-scikit-learn
-numpy
-psutil
-gunicorn
+We tested the phishing scanner on websites it had never seen during training. When it says "possible phishing," it's right about 91% of the time. It wrongly flags about 6% of safe links, and it caught 74% of 300 brand new phishing links from OpenPhish. Our first version scored 96.56% on a public dataset, but that test was too easy and the number didn't hold up in the real app, so we rebuilt the data and the test. The lower numbers are the honest ones.
 
-Install everything by running:
-pip install -r requirements.txt
+## Limits (please read)
 
-**-- ## Project Structure & Organization**
-EZSecure/
-|- main.py
-|- gui.py
-|- config.py
-|- requirements.txt
-|- core/
-|-ml/
-|-intel/
-|- utils/
-|- data/
-└── EZSecureApp/
+- The phishing scanner only reads the link. It doesn't open the page, and it misses some phishing links. "No signs of phishing" does not mean a link is safe.
+- The file scanner only recognizes files that other antivirus engines have already seen. A brand new or changed file shows as "not recognized." Files over 25 MB are not accepted.
+- The Wi-Fi check inside the app is basic. The deeper scan needs the computer scanner.
+- The VPN feature we planned is not built.
+- The password vault is a working prototype and hasn't been reviewed by an outside expert.
+- This is a student project. It is a helpful second opinion, not a replacement for a full antivirus.
 
-**-- ## Detailed Organization**
+## Credits
 
-core/: 
-- scanner.py: Coordinates scanning operations
-- file_scanner.py: Scans files
-- process_monitor.py: Monitors processes
-- network_monitor.py: Monitors network activity
-- threat_detector.py: Central detection logic
-- neutralizer.py: Responds to threats
-- background.py: Runs continuous monitoring
-- telemetry.py: Collects system metrics
-
-ml/: - Contains trained models and training scripts  
-intel/: - Stores known threat intelligence data  
-utils/: - Logging, alerting, and notification systems  
-data/: - Logs, hash database, and quarantined files  
-EZSecureApp/: - React Native mobile frontend 
-
-**-- ## System Operation**
-1. The system starts through main.py
-2. Monitoring begins across files, processes, and network
-3. Data is sent to the threat detector
-4. Detection occurs via:
-   - Signature-based methods
-   - Behavioral analysis
-   - Machine learning models
-5. If a threat is detected:
-   - Neutralizer takes action
-   - Alerts and logs are generated
-6. Results are displayed via GUI or mobile app
-
-**-- ## Conclusion**
-EZSecure uses a layered approach combining multiple detection techniques with real-time monitoring and response. Its modular structure allows for scalability and future enhancements.
-
-
-
-
-## Wi-Fi scanner (run on your own computer)
-
-The app cannot scan your network by itself (phones do not let apps see other devices), so the Wi-Fi tab talks to a small scanner that runs on a computer connected to the same Wi-Fi.
-
-**Start the scanner**
-- Mac: double-click `start-scanner.command` (first time only, if it will not open: run `chmod +x start-scanner.command` in Terminal).
-- Windows: double-click `start-scanner.bat`.
-- Terminal: `python3 local_scanner.py` (needs `pip install -r requirements-scanner.txt`).
-
-The first launch installs what it needs (about a minute). It then prints two addresses:
-- On the same computer, the app fills in `http://localhost:5001` for you.
-- On your phone, type the "On your phone" address into the Scanner address box in the Wi-Fi tab. The phone and computer must be on the same Wi-Fi.
-
-**What it checks:** devices on your network, your router, and risky open ports (Telnet, Remote Desktop, common backdoor ports). Results are possible risks, not confirmed threats.
-
-**Limits:** school or public Wi-Fi often hides devices from each other, so the scan may see nothing there. Only scan networks you own or have permission to scan.
+Phishing data came from the PhiUSIIL dataset (UCI), the StealthPhisher 2025 dataset, the Tranco list of popular sites, and the OpenPhish feed. File lookups use the VirusTotal API. Password breach checks use the Have I Been Pwned Pwned Passwords service.
